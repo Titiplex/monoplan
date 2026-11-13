@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 4.2)
-project(TP2 LANGUAGES CXX)
+project(TP3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -32,14 +32,14 @@ endfunction()
 
 download(https://archive.ics.uci.edu/static/public/151/connectionist+bench+sonar+mines+vs+rocks.zip)
 
-add_executable(TP2 main.cpp src/perceptron.cpp)
+add_executable(TP3 main.cpp src/perceptron.cpp)
 
-include_directories(TP2 include)
+include_directories(TP3 include)
 
-target_compile_definitions(TP2 PRIVATE DATASET_DIR="${SONAR_SOURCE}")
-target_compile_features(TP2 PRIVATE cxx_std_17)
+target_compile_definitions(TP3 PRIVATE DATASET_DIR="${SONAR_SOURCE}")
+target_compile_features(TP3 PRIVATE cxx_std_17)
 
-target_link_libraries(TP2
+target_link_libraries(TP3
         PRIVATE
         matplot
         Threads::Threads
