@@ -200,14 +200,19 @@ void draw_stability(
     matplot::save("stabilites_" + filename);
 }
 
-void validate_epochs(const Dataset& learn, const Dataset& test, const size_t epochs, const Perceptron& perceptron)
+
+void validate_epochs(
+    const Dataset& learn,
+    const Dataset& test,
+    const size_t epochs,
+    const Perceptron& perceptron
+)
 {
-    if (epochs == static_cast<size_t>(-1))
-        cout << "Limite de 10000 epoques atteinte sans convergence." << endl;
-    else
-        cout << "Convergence apres " << epochs << " epoques." << endl;
-    cout << "Ea = " << 100.0 * error_rate(perceptron, learn) << endl;
-    cout << "Eg = " << 100.0 * error_rate(perceptron, test) << endl;
+    cout << "Epoques effectuees : " << epochs << endl;
+    cout << "Ea = " << 100.0 * error_rate(perceptron, learn)
+        << " %" << endl;
+    cout << "Eg = " << 100.0 * error_rate(perceptron, test)
+        << " %" << endl;
 }
 
 int main()
@@ -257,6 +262,13 @@ int main()
     vector<double> betas;
     vector<vector<double>> courbes(test_x.size()); // Une courbe par exemple du test
 
+    ofstream resultats_double("resultats_minimerror_double.txt");
+
+    if (!resultats_double)
+        throw runtime_error("Impossible de creer le fichier de resultats");
+
+    resultats_double << setprecision(17);
+
     for (int beta = 1; beta <= 10; ++beta)
     {
         Perceptron modele = initial; // point de départ pour chaque essai
@@ -267,6 +279,11 @@ int main()
 
         fichier << endl << "beta+ initial = " << beta << ", rapport = " << rapport << endl;
         print_weights(fichier, modele.get_weights(), modele.get_bias());
+
+        resultats_double << endl << "Beta+ initial = " << beta << " ; rapport = " << rapport << endl;
+        resultats_double << "Ea = " << 100.0 * error_rate(modele, learn_data) << endl;
+        resultats_double << "Eg = " << 100.0 * error_rate(modele, test_data) << endl;
+        print_stabilities(resultats_double, modele, test_data);
 
         betas.push_back(beta);
         for (size_t i = 0; i < test_x.size(); ++i) courbes[i].push_back(modele.stability(test_x[i], test_y[i]));

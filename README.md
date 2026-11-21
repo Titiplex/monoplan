@@ -1,4 +1,4 @@
-# TP1 Supervised Learning
+# TP3 - Minimerror avec une et deux temperatures
 
 You can find this repository on [GitHub](https://github.com/Titiplex/minimerror)
 It is originally forked from [GitHub](https://github.com/Titiplex/basic-perceptron-2)

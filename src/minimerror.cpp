@@ -52,8 +52,6 @@ size_t Perceptron::learn_minimerror(
 {
     for (size_t epoch = 0; epoch < max_epochs; ++epoch)
     {
-        if (this->verify()) return epoch;
-
         double biais_correction = 0;
         vector weights_correction(this->weights.size(), 0.0);
 
@@ -90,19 +88,18 @@ size_t Perceptron::learn_minimerror(
         beta += deltabeta;
     }
 
-    return this->verify() ? max_epochs : static_cast<size_t>(-1);
+    return max_epochs;
 }
 
 size_t Perceptron::learn_minimerror_double(const size_t max_epochs, double beta, const double deltabeta,
                                            const double rapport)
 {
-    if (!isfinite(rapport) || rapport <= 0.0) throw invalid_argument(
-        "Le rapport beta_plus / beta_moins doit etre positif");
+    if (!isfinite(rapport) || rapport <= 0.0)
+        throw invalid_argument(
+            "Le rapport beta_plus / beta_moins doit etre positif");
 
     for (size_t epoch = 0; epoch < max_epochs; ++epoch)
     {
-        if (this->verify()) return epoch;
-
         const double beta_plus = beta;
         const double beta_moins = beta / rapport;
 
@@ -142,5 +139,5 @@ size_t Perceptron::learn_minimerror_double(const size_t max_epochs, double beta,
         beta += deltabeta;
     }
 
-    return this->verify() ? max_epochs : static_cast<size_t>(-1);
+    return max_epochs;
 }
