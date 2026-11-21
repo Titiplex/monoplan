@@ -1,15 +1,12 @@
 #include <iostream>
 #include <matplot/matplot.h>
 #include <vector>
-#include <algorithm>
-#include <iomanip>
 #include <random>
 #include <utility>
-#include <fstream>
 
 #include "dataset.h"
 #include "perceptron.h"
-#include "pocket.h"
+
 using namespace std;
 
 double error_rate(const Perceptron& model, const Dataset& data)
@@ -213,95 +210,6 @@ void validate_epochs(const Dataset& learn, const Dataset& test, const size_t epo
     cout << "Eg = " << 100.0 * error_rate(perceptron, test) << endl;
 }
 
-void experiment_early_stopping(const Dataset& complete, ostream& details)
-{
-    if (complete.size() != 208)
-        throw invalid_argument("208 exemples attendus");
-
-    vector<pair<vector<double>, int>> examples(
-        complete.begin(), complete.end()
-    );
-
-    constexpr size_t repetitions = 20;
-    constexpr size_t max_epochs = 10000;
-    constexpr size_t patience = 50;
-
-    mt19937 rng(42);
-    uniform_real_distribution distribution(-1.0, 1.0);
-
-    double sum_Ea = 0.0;
-    double sum_Ev = 0.0;
-    double sum_Et = 0.0;
-
-    cout << fixed << setprecision(2);
-    cout << endl << left << setw(8) << "Essai" << setw(18) << "Epoque retenue"
-        << setw(12) << "Ea (%)" << setw(12) << "Ev (%)" << setw(12) << "Et (%)" << endl;
-
-    for (size_t run = 1; run <= repetitions; ++run)
-    {
-        ranges::shuffle(examples, rng);
-
-        const Dataset LA(examples.begin(), examples.begin() + 104);
-        const Dataset LV(examples.begin() + 104, examples.begin() + 146);
-        const Dataset LT(examples.begin() + 146, examples.end());
-
-        vector<double> weights(examples.front().first.size());
-        for (double& w : weights) w = distribution(rng);
-
-        Perceptron model(weights, 0.6f, 1.0, LA);
-
-        Perceptron best = model;
-        double best_Ev = error_rate(model, LV);
-        size_t best_epoch = 0;
-        size_t without_improvement = 0;
-
-        for (size_t epoch = 1; epoch <= max_epochs; ++epoch)
-        {
-            model.learn(Perceptron::ONLINE, 1);
-
-            const double Ev = error_rate(model, LV);
-
-            if (Ev < best_Ev)
-            {
-                best = model;
-                best_Ev = Ev;
-                best_epoch = epoch;
-                without_improvement = 0;
-            }
-            else
-            {
-                ++without_improvement;
-            }
-
-            if (without_improvement >= patience || model.verify()) break;
-        }
-
-        const double Ea = 100.0 * error_rate(best, LA);
-        const double Ev = 100.0 * error_rate(best, LV);
-        const double Et = 100.0 * error_rate(best, LT);
-
-        sum_Ea += Ea;
-        sum_Ev += Ev;
-        sum_Et += Et;
-
-        cout << left << setw(8) << run << setw(18) << best_epoch << setw(12) << Ea << setw(12) << Ev << setw(12) << Et
-            << endl;
-        details << endl << "Early stopping, essai " << run << ", epoque retenue " << best_epoch << endl;
-        print_weights(details, best.get_weights(), best.get_bias());
-        details << "LA" << endl;
-        print_stabilities(details, best, LA);
-        details << "LV" << endl;
-        print_stabilities(details, best, LV);
-        details << "LT" << endl;
-        print_stabilities(details, best, LT);
-    }
-
-    cout << endl << "Moyenne sur " << repetitions << " essais :" << endl;
-    cout << "Ea = " << sum_Ea / repetitions << endl;
-    cout << "Ev = " << sum_Ev / repetitions << endl;
-    cout << "Et = " << sum_Et / repetitions << endl;
-}
-
 int main()
 {
     const SonarDataset sonar = get_dataset();
@@ -318,92 +226,62 @@ int main()
     cout << "Test    : " << test_data.size() << endl;
     cout << "Complet : " << all_data.size() << endl;
 
-    // on train sur cpu pour l'instant car pas encore merge la branche de gpu
+    auto initial = Perceptron(60, 0.6, 1.0, learn_data);
 
-    Perceptron perceptron(60, 0.6, 1.0, learn_data); // dimension 60
-    const auto epochs = perceptron.learn(Perceptron::ONLINE, 10000);
+    vector<vector<double>> test_x;
+    vector<int> test_y;
 
-    validate_epochs(learn_data, test_data, epochs, perceptron);
-    details << endl << "Perceptron : train -> test" << endl;
-    print_weights(details, perceptron.get_weights(), perceptron.get_bias());
-    print_stabilities(details, perceptron, test_data);
-
-    // draw stability graph
-    draw_stability(test_data, learn_data, perceptron, "normal.png");
-
-    cout << "Inversion de learn et test" << endl;
-
-    // all the same but reversed
-    Perceptron perceptron2(60, 0.6, 1.0, test_data);
-    const auto epochs2 = perceptron2.learn(Perceptron::ONLINE, 10000);
-    validate_epochs(test_data, learn_data, epochs2, perceptron2);
-    details << endl << "Perceptron : test -> train" << endl;
-    print_weights(details, perceptron2.get_weights(), perceptron2.get_bias());
-    print_stabilities(details, perceptron2, learn_data);
-    draw_stability(learn_data, test_data, perceptron2, "reversed.png");
-
-    // pocket algorithm
-    pocket::Options options;
-    options.max_epochs = 10000;
-    options.max_errors = 5;
-    options.seed = 42;
-    options.eta = 0.6;
-
-    cout << endl << "Appr.\tEta\tInit\tErreurs Ea\tEa (%)\tEg (%)\tEpoques\tCorrections\tSeuil atteint" << endl;
-    for (const bool inverse : {false, true})
+    for (const auto& [x, y] : test_data)
     {
-        const Dataset& learn = inverse ? test_data : learn_data;
-        const Dataset& test = inverse ? learn_data : test_data;
-        for (const double eta : {0.01, 0.1, 0.6})
-        {
-            for (const auto init : {pocket::Initialization::Random, pocket::Initialization::Hebb})
-            {
-                options.eta = eta;
-                const auto result = pocket::fit(learn, init, options);
-
-                const size_t errors_a = pocket::error_count(result.best, learn);
-                const size_t errors_g = pocket::error_count(result.best, test);
-
-                const double Ea = 100.0 * static_cast<double>(errors_a) / static_cast<double>(learn.size());
-                const double Eg = 100.0 * static_cast<double>(errors_g) / static_cast<double>(test.size());
-
-                cout << (inverse ? "test" : "train") << '\t' << eta << '\t'
-                    << (init == pocket::Initialization::Random ? "Random" : "Hebb") << '\t'
-                    << errors_a << '/' << learn.size() << '\t'
-                    << Ea << '\t'
-                    << Eg << '\t'
-                    << result.epochs_started << '\t'
-                    << result.updates << '\t'
-                    << (result.target_reached ? "oui" : "non")
-                    << endl;
-                details << endl << "Pocket " << (inverse ? "test -> train" : "train -> test")
-                    << " ; eta=" << eta << " ; "
-                    << (init == pocket::Initialization::Random ? "Random" : "Hebb") << endl;
-                print_weights(details, vector<double>(result.best.W.begin() + 1, result.best.W.end()),
-                              result.best.W[0]);
-                print_stabilities(details, result.best, test);
-            }
-        }
+        test_x.push_back(x);
+        test_y.push_back(y);
     }
 
-    // part 3 learn on the whole set (learn + test)
-    Perceptron perceptron_full(60, 0.6, 1.0, all_data); // dimension 60
-    const auto epochs_full = perceptron_full.learn(Perceptron::ONLINE, 10000);
+    constexpr size_t max_epochs = 1000;
+    constexpr double deltabeta = 0.01;
+    constexpr double rapport = 3.0; // beta_plus / beta_moins
 
-    if (epochs_full == static_cast<size_t>(-1))
-        cout << "Limite de 10000 epoques atteinte sans convergence." << endl;
+    // une température
+    Perceptron simple = initial;
+    auto simple_epochs = simple.learn(Perceptron::MIMIMERROR, 0.5, deltabeta, max_epochs);
 
-    else
-        cout << "Convergence apres " << epochs_full << " epoques." << endl;
-    cout << "Ea = " << 100.0 * error_rate(perceptron_full, all_data) << endl;
+    cout << endl << "Minimerror — une temperature" << endl;
+    validate_epochs(learn_data, test_data, simple_epochs, simple);
+    print_weights(cout, simple.get_weights(), simple.get_bias());
+    draw_stability(test_data, learn_data, simple, "minimerror_simple.png");
 
-    if (epochs_full == static_cast<size_t>(-1)) cout << "Aucune separation parfaite trouvee" << endl;
+    // deux températures
+    ofstream fichier("poids_minimerror_double.txt");
+    if (!fichier) throw runtime_error("Impossible d'ouvrir le fichier des poids");
 
-    details << endl << "Perceptron : ensemble complet" << endl;
-    print_weights(details, perceptron_full.get_weights(), perceptron_full.get_bias());
-    print_stabilities(details, perceptron_full, all_data);
+    vector<double> betas;
+    vector<vector<double>> courbes(test_x.size()); // Une courbe par exemple du test
 
-    // part 4
-    experiment_early_stopping(all_data, details);
-    cout << "Poids et stabilites : details.txt" << endl;
+    for (int beta = 1; beta <= 10; ++beta)
+    {
+        Perceptron modele = initial; // point de départ pour chaque essai
+        auto model_epochs = modele.learn(Perceptron::MINIMERROR_DOUBLE, beta, deltabeta, max_epochs, rapport);
+
+        cout << endl << "Minimerror deux temperatures, beta+ initial = " << beta << endl;
+        validate_epochs(learn_data, test_data, model_epochs, modele);
+
+        fichier << endl << "beta+ initial = " << beta << ", rapport = " << rapport << endl;
+        print_weights(fichier, modele.get_weights(), modele.get_bias());
+
+        betas.push_back(beta);
+        for (size_t i = 0; i < test_x.size(); ++i) courbes[i].push_back(modele.stability(test_x[i], test_y[i]));
+    }
+
+    matplot::figure();
+    matplot::hold(matplot::on);
+
+    for (const auto& courbe : courbes) matplot::plot(betas, courbe);
+
+    matplot::plot(vector{1.0, 10.0}, vector{0.0, 0.0}, "k--");
+    matplot::xlabel("Beta+ initial");
+    matplot::ylabel("Stabilite des exemples du test");
+    matplot::xlim({1.0, 10.0});
+    matplot::grid(matplot::on);
+    matplot::hold(matplot::off);
+    matplot::save("stabilites_minimerror_double.png");
 }

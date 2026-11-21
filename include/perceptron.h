@@ -15,7 +15,9 @@ public:
     enum LearningType
     {
         ONLINE,
-        BATCH
+        BATCH,
+        MIMIMERROR,
+        MINIMERROR_DOUBLE
     };
 
     [[nodiscard]] const std::vector<double>& get_weights() const
@@ -90,10 +92,13 @@ public:
 
     [[nodiscard]] int output(const std::vector<double>& input) const;
     [[nodiscard]] bool verify() const;
-    std::size_t learn(LearningType type_, std::size_t max_epochs = 1000);
+    std::size_t learn(LearningType type_, double beta = 1, double deltabeta = 0, std::size_t max_epochs = 1000,
+                      double rapport = 1.0);
     [[nodiscard]] double stability(const std::vector<double>& input, int target) const;
 
 private:
     std::size_t learn_incremental(std::size_t max_epochs);
     std::size_t learn_batch(std::size_t max_epochs);
+    std::size_t learn_minimerror(std::size_t max_epochs, double beta, double deltabeta);
+    std::size_t learn_minimerror_double(std::size_t max_epochs, double beta, double deltabeta, double rapport = 1.0);
 };

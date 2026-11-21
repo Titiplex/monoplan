@@ -122,12 +122,17 @@ size_t Perceptron::learn_batch(const size_t max_epochs)
     return verify() ? max_epochs : -1;
 }
 
-size_t Perceptron::learn(const LearningType type_, const size_t max_epochs)
+size_t Perceptron::learn(const LearningType type_, const double beta, const double deltabeta, const size_t max_epochs,
+                         const double rapport)
 {
     switch (type_)
     {
     case BATCH:
         return learn_batch(max_epochs);
+    case MIMIMERROR:
+        return learn_minimerror(max_epochs, beta, deltabeta);
+    case MINIMERROR_DOUBLE:
+        return learn_minimerror_double(max_epochs, beta, deltabeta, rapport);
     default:
         return learn_incremental(max_epochs);
     }

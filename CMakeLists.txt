@@ -32,7 +32,7 @@ endfunction()
 
 download(https://archive.ics.uci.edu/static/public/151/connectionist+bench+sonar+mines+vs+rocks.zip)
 
-add_executable(TP3 main.cpp src/perceptron.cpp)
+add_executable(TP3 main.cpp src/perceptron.cpp src/minimerror.cpp)
 
 include_directories(TP3 include)
 
