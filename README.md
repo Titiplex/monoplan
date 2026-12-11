@@ -1,7 +1,7 @@
-# TP3 - Minimerror avec une et deux temperatures
+# TP4 - Monoplan
 
-You can find this repository on [GitHub](https://github.com/Titiplex/minimerror)
-It is originally forked from [GitHub](https://github.com/Titiplex/basic-perceptron-2)
+You can find this repository on [GitHub](https://github.com/Titiplex/monoplan)
+It is originally forked from [GitHub](https://github.com/Titiplex/minimerror)
 
 ## Requirements
 

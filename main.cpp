@@ -6,6 +6,7 @@
 
 #include "dataset.h"
 #include "perceptron.h"
+#include "neural_network.h"
 
 using namespace std;
 
@@ -217,88 +218,14 @@ void validate_epochs(
 
 int main()
 {
-    const SonarDataset sonar = get_dataset();
-    ofstream details("details.txt");
-    if (!details) throw runtime_error("Impossible de creer details.txt");
-    details << setprecision(17);
+    Dataset XOR = {
+        {{0, 0}, -1},
+        {{0, 1}, 1},
+        {{1, 0}, 1},
+        {{1, 1}, -1},
+    };
 
-    const Dataset& learn_data = sonar.train;
-    const Dataset& test_data = sonar.test;
-    const Dataset& all_data = sonar.complete;
+    NN monoplan(2, 0.5, 0.5, XOR);
 
-    // permet de vérifier que les datasets sont loaded correctement
-    cout << "Train   : " << learn_data.size() << endl;
-    cout << "Test    : " << test_data.size() << endl;
-    cout << "Complet : " << all_data.size() << endl;
-
-    auto initial = Perceptron(60, 0.6, 1.0, learn_data);
-
-    vector<vector<double>> test_x;
-    vector<int> test_y;
-
-    for (const auto& [x, y] : test_data)
-    {
-        test_x.push_back(x);
-        test_y.push_back(y);
-    }
-
-    constexpr size_t max_epochs = 1000;
-    constexpr double deltabeta = 0.01;
-    constexpr double rapport = 3.0; // beta_plus / beta_moins
-
-    // une température
-    Perceptron simple = initial;
-    auto simple_epochs = simple.learn(Perceptron::MIMIMERROR, 0.5, deltabeta, max_epochs);
-
-    cout << endl << "Minimerror — une temperature" << endl;
-    validate_epochs(learn_data, test_data, simple_epochs, simple);
-    print_weights(cout, simple.get_weights(), simple.get_bias());
-    draw_stability(test_data, learn_data, simple, "minimerror_simple.png");
-
-    // deux températures
-    ofstream fichier("poids_minimerror_double.txt");
-    if (!fichier) throw runtime_error("Impossible d'ouvrir le fichier des poids");
-
-    vector<double> betas;
-    vector<vector<double>> courbes(test_x.size()); // Une courbe par exemple du test
-
-    ofstream resultats_double("resultats_minimerror_double.txt");
-
-    if (!resultats_double)
-        throw runtime_error("Impossible de creer le fichier de resultats");
-
-    resultats_double << setprecision(17);
-
-    for (int beta = 1; beta <= 10; ++beta)
-    {
-        Perceptron modele = initial; // point de départ pour chaque essai
-        auto model_epochs = modele.learn(Perceptron::MINIMERROR_DOUBLE, beta, deltabeta, max_epochs, rapport);
-
-        cout << endl << "Minimerror deux temperatures, beta+ initial = " << beta << endl;
-        validate_epochs(learn_data, test_data, model_epochs, modele);
-
-        fichier << endl << "beta+ initial = " << beta << ", rapport = " << rapport << endl;
-        print_weights(fichier, modele.get_weights(), modele.get_bias());
-
-        resultats_double << endl << "Beta+ initial = " << beta << " ; rapport = " << rapport << endl;
-        resultats_double << "Ea = " << 100.0 * error_rate(modele, learn_data) << endl;
-        resultats_double << "Eg = " << 100.0 * error_rate(modele, test_data) << endl;
-        print_stabilities(resultats_double, modele, test_data);
-
-        betas.push_back(beta);
-        for (size_t i = 0; i < test_x.size(); ++i) courbes[i].push_back(modele.stability(test_x[i], test_y[i]));
-    }
-
-    matplot::figure();
-    matplot::hold(matplot::on);
-
-    for (const auto& courbe : courbes) matplot::plot(betas, courbe);
-
-    matplot::plot(vector{1.0, 10.0}, vector{0.0, 0.0}, "k--");
-    matplot::xlabel("Beta+ initial");
-    matplot::ylabel("Stabilite des exemples du test");
-    matplot::xlim({1.0, 10.0});
-    matplot::grid(matplot::on);
-    matplot::hold(matplot::off);
-    matplot::save("stabilites_minimerror_double.png");
+    cout << "Number of nodes used : " << monoplan.learn(100) << endl;
 }

@@ -30,6 +30,16 @@ public:
         return biais;
     }
 
+    [[nodiscard]] float get_eta() const
+    {
+        return this->eta;
+    }
+
+    [[nodiscard]] std::map<std::vector<double>, int> get_learn_data() const
+    {
+        return this->learn_data;
+    }
+
     Perceptron()
     {
         this->weights = {};
